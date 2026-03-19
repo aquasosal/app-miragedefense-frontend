@@ -1,0 +1,415 @@
+// API Configuration for NexSecure Backend Integration
+
+// Environment configuration
+// Use direct API Gateway URL (CloudFront Origin has typo: suy82zhbb9 vs suy827hbb9)
+const API_BASE_URL = import.meta.env.VITE_APP_API_URL || 'https://suy827hbb9.execute-api.ap-northeast-2.amazonaws.com/v1';
+const ENVIRONMENT = import.meta.env.VITE_ENV || 'development';
+
+// API Endpoints
+export const API_ENDPOINTS = {
+  // Health check
+  HEALTH: '/health',
+
+  // Authentication
+  AUTH: {
+    LOGIN: '/api/v1/auth/login',
+    LOGOUT: '/api/v1/auth/logout',
+    REFRESH: '/api/v1/auth/refresh',
+    EMAIL_SIGNUP: '/api/v1/auth/email-signup',
+    EMAIL_VERIFY: '/api/v1/auth/verify',
+    COMPANY_EMAIL: '/api/v1/auth/company-email',
+    DNS_VERIFY: '/api/v1/auth/dns-verify',
+    CORPORATE_CARD: '/api/v1/auth/corporate-card',
+    PERSONAL_CARD: '/api/v1/auth/personal-card',
+    PROFILE: '/api/v1/auth/profile',
+  },
+
+  // Payments
+  PAYMENTS: {
+    VERIFY_CARD: '/api/v1/payments/verify-card',
+  },
+
+  // Employee Management
+  EMPLOYEES: {
+    UPLOAD_LINK: '/api/v1/employees/upload-link',
+    PROCESS_UPLOAD: '/api/v1/employees/process-upload',
+    LIST: '/api/v1/employees',
+    IMPORT: '/api/v1/employees/import',
+    CREATE: '/api/v1/employees',
+    GET: (id: string) => `/api/v1/employees/${id}`,
+    DELETE: (id: string) => `/api/v1/employees/${id}`,
+  },
+
+  // Campaign Management
+  CAMPAIGNS: {
+    LAUNCH: '/api/v1/campaigns/launch',
+    LIST: '/api/v1/campaigns',
+    RECENT: '/api/v1/campaigns/recent',
+    DETAIL: '/api/v1/campaigns',
+    SAMPLE: '/api/v1/campaigns/sample',
+    GET: (id: string) => `/api/v1/campaigns/${id}`,
+    STOP: (id: string) => `/api/v1/campaigns/${id}/stop`,
+    STATUS: (id: string) => `/api/v1/campaigns/${id}/status`,
+  },
+
+  // Dashboard
+  DASHBOARD: {
+    STATS: '/api/v1/dashboard/stats',
+    CHARTS: '/api/v1/dashboard/charts',
+    TRENDS: '/api/v1/dashboard/trends',
+  },
+
+  // Subscriptions
+  SUBSCRIPTIONS: {
+    CREATE: '/api/v1/subscriptions/create',
+  },
+
+  // AI
+  AI: {
+    GENERATE_TEMPLATE: '/api/v1/ai/generate-template',
+  },
+
+  // Templates
+  TEMPLATES: {
+    LIST: '/api/v1/templates',
+    CREATE: '/api/v1/templates',
+    GET: (id: string) => `/api/v1/templates/${id}`,
+    UPDATE: (id: string) => `/api/v1/templates/${id}`,
+    DELETE: (id: string) => `/api/v1/templates/${id}`,
+    INCREMENT_USAGE: (id: string) => `/api/v1/templates/${id}/usage`,
+  },
+
+  // Tracking
+  TRACKING: {
+    CAMPAIGN_STATS: (id: string) => `/api/v1/tracking/campaigns/${id}/stats`,
+    PIXEL: '/api/v1/tracking/pixel',
+    CLICK: '/api/v1/tracking/click',
+    SUBMIT: '/api/v1/tracking/submit',
+  },
+
+  // Campaigns (additional endpoints)
+  CAMPAIGNS_DETAIL: {
+    GET: (id: string) => `/api/v1/campaigns/${id}`,
+    TARGETS: (id: string) => `/api/v1/campaigns/${id}/targets`,
+  },
+
+  // Dashboard (additional endpoints)
+  DASHBOARD_EXTENDED: {
+    SECURITY_SCORE_TREND: '/api/v1/dashboard/security-score-trend',
+  },
+
+  // Phishing Result
+  PHISHING_RESULT: {
+    GET_DETAILS: (token: string) => `/api/v1/phishing-result/${token}`,
+  },
+} as const;
+
+// Request configuration
+export const API_CONFIG = {
+  BASE_URL: API_BASE_URL,
+  TIMEOUT: 30000, // 30 seconds
+  HEADERS: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  },
+};
+
+// Auth token management
+export const AUTH_CONFIG = {
+  TOKEN_KEY: 'nexsecure_auth_token',
+  REFRESH_TOKEN_KEY: 'nexsecure_refresh_token',
+  TOKEN_EXPIRY_KEY: 'nexsecure_token_expiry',
+};
+
+// Build full URL
+export const buildApiUrl = (endpoint: string): string => {
+  return `${API_CONFIG.BASE_URL}${endpoint}`;
+};
+
+// Build headers with authentication
+export const buildAuthHeaders = (): Record<string, string> => {
+  const token = localStorage.getItem(AUTH_CONFIG.TOKEN_KEY);
+  const headers: Record<string, string> = { ...API_CONFIG.HEADERS };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  return headers;
+};
+
+// API Response types
+export interface ApiResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  message?: string;
+}
+
+export interface ApiError {
+  message: string;
+  code?: string;
+  details?: any;
+}
+
+// HTTP Methods
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+
+// Request options
+export interface RequestOptions {
+  method?: HttpMethod;
+  headers?: Record<string, string>;
+  body?: any;
+  timeout?: number;
+  requireAuth?: boolean;
+}
+
+// Generic API call function with automatic token refresh
+export const makeApiCall = async <T = any>(
+  endpoint: string,
+  options: RequestOptions = {}
+): Promise<ApiResponse<T>> => {
+  const {
+    method = 'GET',
+    headers = {},
+    body,
+    timeout = API_CONFIG.TIMEOUT,
+    requireAuth = true,
+  } = options;
+
+  try {
+    // Ensure token is valid before making the call (auto-refresh if needed)
+    if (requireAuth) {
+      const { ensureValidToken } = await import('../utils/authRefresh');
+      const validToken = await ensureValidToken();
+
+      if (!validToken) {
+        return {
+          success: false,
+          error: 'Authentication required. Please login.',
+        };
+      }
+    }
+
+    const url = buildApiUrl(endpoint);
+    const requestHeaders = requireAuth ? buildAuthHeaders() : API_CONFIG.HEADERS;
+
+    const fetchOptions: RequestInit = {
+      method,
+      headers: { ...requestHeaders, ...headers },
+      signal: AbortSignal.timeout(timeout),
+    };
+
+    if (body && method !== 'GET') {
+      fetchOptions.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(url, fetchOptions);
+
+    // Handle 401 Unauthorized - try to refresh token once
+    if (response.status === 401 && requireAuth) {
+      const { refreshAccessToken } = await import('../utils/authRefresh');
+      const newToken = await refreshAccessToken();
+
+      if (newToken) {
+        // Retry the request with the new token
+        const retryHeaders = { ...requestHeaders, Authorization: `Bearer ${newToken}` };
+        const retryOptions: RequestInit = {
+          ...fetchOptions,
+          headers: { ...retryHeaders, ...headers },
+        };
+
+        const retryResponse = await fetch(url, retryOptions);
+
+        if (!retryResponse.ok) {
+          const errorData = await retryResponse.json().catch(() => ({}));
+          throw new Error(errorData.message || `HTTP ${retryResponse.status}: ${retryResponse.statusText}`);
+        }
+
+        const retryData = await retryResponse.json();
+
+        if (retryData && typeof retryData === 'object' && 'success' in retryData) {
+          return retryData as ApiResponse<T>;
+        }
+
+        return {
+          success: true,
+          data: retryData,
+        };
+      }
+    }
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+
+    // If backend already returns { success, data, ... }, use it directly
+    // Otherwise, wrap it in our standard format
+    if (data && typeof data === 'object' && 'success' in data) {
+      return data as ApiResponse<T>;
+    }
+
+    return {
+      success: true,
+      data,
+    };
+  } catch (error) {
+    console.error('API Call Error:', error);
+
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error occurred',
+    };
+  }
+};
+
+// Specific API functions
+export const apiClient = {
+  getBaseUrl: () => API_BASE_URL,
+  // Health check
+  health: () => makeApiCall(API_ENDPOINTS.HEALTH, { requireAuth: false }),
+
+  // Authentication
+  login: (credentials: { email: string; password: string }) =>
+    makeApiCall(API_ENDPOINTS.AUTH.LOGIN, {
+      method: 'POST',
+      body: credentials,
+      requireAuth: false,
+    }),
+
+  refreshToken: (refreshToken: string) =>
+    makeApiCall(API_ENDPOINTS.AUTH.REFRESH, {
+      method: 'POST',
+      body: { refresh_token: refreshToken },
+      requireAuth: false,
+    }),
+
+  logout: (refreshToken: string) =>
+    makeApiCall(API_ENDPOINTS.AUTH.LOGOUT, {
+      method: 'POST',
+      body: { refresh_token: refreshToken },
+      requireAuth: false,
+    }),
+
+  // Payments
+  verifyCard: (cardData: {
+    card_number: string;
+    expiry_date: string;
+    cvv: string;
+    amount: number;
+    company_id: string;
+  }) => makeApiCall(API_ENDPOINTS.PAYMENTS.VERIFY_CARD, {
+    method: 'POST',
+    body: cardData,
+  }),
+
+  // Employee upload
+  getUploadLink: (uploadData: {
+    company_id: string;
+    file_name: string;
+    file_size: number;
+  }) => makeApiCall(API_ENDPOINTS.EMPLOYEES.UPLOAD_LINK, {
+    method: 'POST',
+    body: uploadData,
+  }),
+
+  processUploadedFile: (processData: {
+    s3_key: string;
+    company_id: string;
+    upload_id: string;
+  }) => makeApiCall(API_ENDPOINTS.EMPLOYEES.PROCESS_UPLOAD, {
+    method: 'POST',
+    body: processData,
+  }),
+
+  // Campaign launch
+  launchCampaign: (campaignData: {
+    company_id: string;
+    campaign_name: string;
+    template_id: string;
+    employees: Array<{
+      id: string;
+      email: string;
+      name: string;
+      department?: string;
+      position?: string;
+    }>;
+  }) => makeApiCall(API_ENDPOINTS.CAMPAIGNS.LAUNCH, {
+    method: 'POST',
+    body: campaignData,
+  }),
+
+  // Get campaign status
+  getCampaignStatus: (campaignId: string) =>
+    makeApiCall(API_ENDPOINTS.CAMPAIGNS.STATUS(campaignId)),
+
+  stopCampaign: (campaignId: string) => makeApiCall(API_ENDPOINTS.CAMPAIGNS.STOP(campaignId), { method: 'POST' }),
+
+  getCampaignTargets: (campaignId: string) => makeApiCall(API_ENDPOINTS.CAMPAIGNS_DETAIL.TARGETS(campaignId)),
+
+  getCampaign: (campaignId: string) => makeApiCall(API_ENDPOINTS.CAMPAIGNS.GET(campaignId)),
+
+  getDashboardStats: (companyId: string) =>
+    makeApiCall(`${API_ENDPOINTS.DASHBOARD.STATS}?company_id=${companyId}`),
+
+  getRecentCampaigns: (companyId?: string, limit = 10) => {
+    const params = new URLSearchParams();
+    if (companyId) params.append('company_id', companyId);
+    params.append('limit', limit.toString());
+    return makeApiCall(API_ENDPOINTS.CAMPAIGNS.RECENT + '?' + params.toString());
+  },
+
+  getDashboardCharts: (companyId?: string, period = '30d') => {
+    const params = new URLSearchParams();
+    if (companyId) params.append('company_id', companyId);
+    params.append('period', period);
+    return makeApiCall(API_ENDPOINTS.DASHBOARD.CHARTS + '?' + params.toString());
+  },
+
+  getTemplate: (templateId: string) => makeApiCall(API_ENDPOINTS.TEMPLATES.GET(templateId)),
+
+  listTemplates: () => makeApiCall(API_ENDPOINTS.TEMPLATES.LIST),
+
+  generateTemplate: (promptData: any) => makeApiCall(API_ENDPOINTS.AI.GENERATE_TEMPLATE, {
+    method: 'POST',
+    body: promptData,
+  }),
+
+  getPhishingResultDetails: (token: string) => makeApiCall(API_ENDPOINTS.PHISHING_RESULT.GET_DETAILS(token), { requireAuth: false }),
+};
+
+// Environment-specific configurations
+export const ENV_CONFIG = {
+  development: {
+    DEBUG: true,
+    LOG_LEVEL: 'debug',
+  },
+  staging: {
+    DEBUG: true,
+    LOG_LEVEL: 'info',
+  },
+  production: {
+    DEBUG: false,
+    LOG_LEVEL: 'error',
+  },
+};
+
+// Get current environment config
+export const getCurrentEnvConfig = () => {
+  return ENV_CONFIG[ENVIRONMENT as keyof typeof ENV_CONFIG] || ENV_CONFIG.development;
+};
+
+// API debugging utility
+export const logApiCall = (endpoint: string, options: RequestOptions, response: any) => {
+  const envConfig = getCurrentEnvConfig();
+
+  if (envConfig.DEBUG) {
+    console.group(`🌐 API Call: ${options.method || 'GET'} ${endpoint}`);
+    console.log('Request Options:', options);
+    console.log('Response:', response);
+    console.groupEnd();
+  }
+};

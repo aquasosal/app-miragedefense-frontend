@@ -1,0 +1,14 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  Shield, FileText, Users, Send, ArrowLeft, Check, Mail, Eye, Code,
+  ChevronRight, ChevronLeft, UploadCloud, Trash2, Info, Loader, FileCheck, AlertTriangle
+} from 'lucide-react';
+import DashboardLayout from '../layouts/DashboardLayout';
+import { CampaignCreationProvider, useCampaignCreation } from '../contexts/CampaignCreationContext';
+import { makeApiCall, API_ENDPOINTS, apiClient } from '../config/api';
+import { useDropzone } from 'react-dropzone';
+import { getCompanyId } from '../utils/auth';
+import toast from 'react-hot-toast';
+import TemplatePreviewModal from '../components/TemplatePreviewModal';
+import { useCampaignTour } from '../hooks/useCampaignTour';

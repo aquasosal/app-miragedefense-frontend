@@ -1,0 +1,266 @@
+import { useEffect, useState } from 'react';
+import DashboardLayout from '../layouts/DashboardLayout';
+import { Shield, TrendingUp, FileText, AlertTriangle, CheckCircle2, Activity } from 'lucide-react';
+import { apiClient } from '../config/api';
+
+interface ThreatIntelReport {
+  generated_at: string;
+  timestamp: string;
+  summary: {
+    total_urls_collected: number;
+    korean_filtered: number;
+    patterns_extracted: number;
+    templates_generated: number;
+    average_quality_score: number;
+    high_quality_templates: number;
+  };
+  grade_distribution: Record<string, number>;
+  top_patterns: {
+    subject_keywords: [string, number][];
+    cta_texts: string[];
+    urgency_percentage: number;
+  };
+  recommendations: string[];
+  quality_metrics: {
+    templates_by_grade: Record<string, number>;
+    approval_rate: string;
+  };
+}
+
+const ThreatIntelligence = () => {
+  const [report, setReport] = useState<ThreatIntelReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchLatestReport();
+  }, []);
+
+  const fetchLatestReport = async () => {
+    try {
+      const response = await apiClient.get('/threat-intel/report');
+
+      if (response.success && response.data) {
+        setReport(response.data);
+      } else {
+        setError(response.error || '데이터를 불러올 수 없습니다');
+      }
+    } catch (err) {
+      setError('서버 연결에 실패했습니다');
+      console.error('Failed to fetch threat intel:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-96">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (error || !report) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-96">
+          <div className="text-center">
+            <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+            <p className="text-gray-600">{error || '데이터를 불러올 수 없습니다'}</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  const formatDate = (dateStr: string) => {
+    return new Date(dateStr).toLocaleString('ko-KR', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-8">
+        {/* Page Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+              <Shield className="w-8 h-8 text-blue-600" />
+              위협 인텔리전스
+            </h1>
+            <p className="text-gray-600 mt-2">
+              실시간 피싱 위협 동향 및 패턴 분석
+            </p>
+            <p className="text-sm text-gray-500 mt-1">
+              최근 업데이트: {formatDate(report.generated_at)}
+            </p>
+          </div>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">수집된 위협</p>
+                <p className="text-3xl font-bold text-gray-900 mt-2">
+                  {report.summary.total_urls_collected.toLocaleString()}
+                </p>
+                <p className="text-sm text-gray-500 mt-1">개의 피싱 URL</p>
+              </div>
+              <div className="p-3 bg-blue-50 rounded-lg">
+                <Activity className="w-8 h-8 text-blue-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">패턴 분석</p>
+                <p className="text-3xl font-bold text-gray-900 mt-2">
+                  {report.summary.patterns_extracted}
+                </p>
+                <p className="text-sm text-gray-500 mt-1">개의 패턴 추출</p>
+              </div>
+              <div className="p-3 bg-purple-50 rounded-lg">
+                <TrendingUp className="w-8 h-8 text-purple-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">생성된 템플릿</p>
+                <p className="text-3xl font-bold text-gray-900 mt-2">
+                  {report.summary.templates_generated}
+                </p>
+                <p className="text-sm text-gray-500 mt-1">
+                  평균 품질: {report.summary.average_quality_score.toFixed(1)}점
+                </p>
+              </div>
+              <div className="p-3 bg-green-50 rounded-lg">
+                <FileText className="w-8 h-8 text-green-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Top Patterns */}
+        {report.top_patterns.subject_keywords.length > 0 && (
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-orange-600" />
+              주요 피싱 패턴
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-medium text-gray-700 mb-3">
+                  자주 사용되는 제목 키워드
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {report.top_patterns.subject_keywords.map(([keyword, count], idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 bg-orange-50 text-orange-700 rounded-full text-sm font-medium"
+                    >
+                      {keyword}
+                      <span className="px-1.5 py-0.5 bg-orange-100 rounded-full text-xs">
+                        {count}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-gray-200">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-medium text-gray-700">긴급성 트리거 사용률</h3>
+                  <span className="text-2xl font-bold text-orange-600">
+                    {report.top_patterns.urgency_percentage.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-orange-500 rounded-full transition-all"
+                    style={{ width: `${report.top_patterns.urgency_percentage}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Grade Distribution */}
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 text-blue-600" />
+            템플릿 품질 분포
+          </h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {Object.entries(report.grade_distribution)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([grade, count]) => (
+                <div key={grade} className="text-center p-4 bg-gray-50 rounded-lg">
+                  <div className="text-3xl font-bold text-gray-900">{count}</div>
+                  <div className="text-sm text-gray-600 mt-1">등급 {grade}</div>
+                </div>
+              ))}
+          </div>
+          <div className="mt-4 pt-4 border-t border-gray-200">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-600">승인률</span>
+              <span className="font-semibold text-gray-900">
+                {report.quality_metrics.approval_rate}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Recommendations */}
+        {report.recommendations.length > 0 && (
+          <div className="bg-blue-50 rounded-lg border border-blue-200 p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-blue-600" />
+              권장 사항
+            </h2>
+            <ul className="space-y-3">
+              {report.recommendations.map((rec, idx) => (
+                <li key={idx} className="flex items-start gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                  <span className="text-gray-700">{rec}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Info Card */}
+        <div className="bg-gray-50 rounded-lg border border-gray-200 p-6">
+          <div className="flex items-start gap-3">
+            <Shield className="w-5 h-5 text-gray-600 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-gray-600">
+              <p className="font-medium text-gray-900 mb-2">위협 인텔리전스 정보</p>
+              <p>
+                이 데이터는 OpenPhish, URLhaus, PhishTank 등 글로벌 위협 데이터베이스에서
+                매일 수집되며, AI 기반 패턴 분석을 통해 최신 피싱 트렌드를 제공합니다.
+                수집된 정보는 귀사의 피싱 훈련 시나리오 개선에 활용될 수 있습니다.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default ThreatIntelligence;

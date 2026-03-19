@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="shieldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1e3a5f;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#2563eb;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:1" />
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dx="0" dy="4" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.3"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outermost shield layer (Cyan) -->
+  <path d="M 256 64 L 128 128 L 128 256 Q 128 384 256 448 Q 384 384 384 256 L 384 128 Z"
+        fill="url(#shieldGradient)" opacity="0.3" filter="url(#shadow)"/>
+
+  <!-- Second shield layer -->
+  <path d="M 256 96 L 160 144 L 160 256 Q 160 360 256 416 Q 352 360 352 256 L 352 144 Z"
+        fill="url(#shieldGradient)" opacity="0.5"/>
+
+  <!-- Third shield layer -->
+  <path d="M 256 128 L 192 160 L 192 256 Q 192 336 256 384 Q 320 336 320 256 L 320 160 Z"
+        fill="url(#shieldGradient)" opacity="0.7"/>
+
+  <!-- Fourth shield layer (Deep Blue) -->
+  <path d="M 256 160 L 224 176 L 224 256 Q 224 312 256 352 Q 288 312 288 256 L 288 176 Z"
+        fill="#2563eb" opacity="0.9"/>
+
+  <!-- Inner shield (Dark Navy) -->
+  <path d="M 256 192 L 240 200 L 240 256 Q 240 288 256 320 Q 272 288 272 256 L 272 200 Z"
+        fill="#1e3a5f"/>
+</svg>
